@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'br.meutreino.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'br.meutreino.app'
+        minSdk 29
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName '1.' + (System.getenv('VERSION_CODE') ?: '0')
+    }
+    signingConfigs {
+        meutreino {
+            storeFile file('meutreino.keystore')
+            storePassword 'meutreino'
+            keyAlias 'meutreino'
+            keyPassword 'meutreino'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.meutreino }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
