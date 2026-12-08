@@ -1,10 +1,15 @@
 package br.meutreino.app;
 
+import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Build;
+import android.view.Window;
+import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
@@ -14,8 +19,32 @@ import java.nio.charset.StandardCharsets;
 /** Funções que a página chama como window.Android.* */
 public class Bridge {
     private final Context ctx;
+    private final Activity act;
 
-    Bridge(Context c) { ctx = c.getApplicationContext(); }
+    Bridge(Activity a) { act = a; ctx = a.getApplicationContext(); }
+
+    /** Pinta as barras do sistema com as cores do tema: top = barra de status, bottom = barra de navegação. */
+    @JavascriptInterface
+    public void bar(String top, String bottom, String lightBottom) {
+        act.runOnUiThread(() -> {
+            try {
+                Window w = act.getWindow();
+                w.setStatusBarColor(Color.parseColor(top));
+                w.setNavigationBarColor(Color.parseColor(bottom));
+                boolean light = "1".equals(lightBottom);
+                if (Build.VERSION.SDK_INT >= 30) {
+                    WindowInsetsController c = w.getInsetsController();
+                    if (c != null) {
+                        c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                        c.setSystemBarsAppearance(light ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0,
+                                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                    }
+                } else {
+                    w.getDecorView().setSystemUiVisibility(light ? 0x10 : 0);
+                }
+            } catch (Exception ignored) { }
+        });
+    }
 
     private SharedPreferences prefs() { return ctx.getSharedPreferences(AlarmReceiver.PREFS, Context.MODE_PRIVATE); }
 
