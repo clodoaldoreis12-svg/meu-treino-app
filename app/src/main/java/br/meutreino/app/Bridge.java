@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -22,6 +23,17 @@ public class Bridge {
     private final Activity act;
 
     Bridge(Activity a) { act = a; ctx = a.getApplicationContext(); }
+
+    /** Mantém a tela acesa (on = "1") enquanto há um treino em andamento. */
+    @JavascriptInterface
+    public void keep(String on) {
+        act.runOnUiThread(() -> {
+            try {
+                if ("1".equals(on)) act.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } catch (Exception ignored) { }
+        });
+    }
 
     /** Pinta as barras do sistema com as cores do tema: top = barra de status, bottom = barra de navegação. */
     @JavascriptInterface

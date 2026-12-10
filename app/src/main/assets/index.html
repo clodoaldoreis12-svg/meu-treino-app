@@ -164,6 +164,7 @@ const today=()=>ymd(new Date());
 const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const num=v=>{if(v==null||v==='')return NaN;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:NaN};
 const fmt=(n,dp=1)=>isFinite(n)?String(Math.round(n*10**dp)/10**dp).replace('.',','):'';
+const hmin=m=>{m=Math.round(m||0);return m<60?m+'min':Math.floor(m/60)+'h'+pad(m%60)};
 const fmtMin=m=>{m=Math.round(m||0);if(m<60)return m+' min';return Math.floor(m/60)+'h'+pad(m%60)};
 const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -177,7 +178,10 @@ const durTxt=m=>{if(!isFinite(m))return '';const s=Math.round(m*60);const h=Math
 
 /* ---------- app Android (ponte nativa) ---------- */
 const NAT=(()=>{try{return window.Android&&window.Android.ok()==='1'?window.Android:null}catch(e){return null}})();
-let natKey='';
+let natKey='',awake=null,wlock=null;
+function keepAwake(){const on=!!S.active&&S.cfg.settings.keepOn!==false;if(on===awake&&(!on||NAT||wlock))return;awake=on;
+ if(NAT){try{typeof NAT.keep==='function'&&NAT.keep(on?'1':'0')}catch(e){}return}
+ try{if(on){if(!wlock&&navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(l=>{wlock=l;l.addEventListener('release',()=>{wlock=null})}).catch(()=>{})}else if(wlock){wlock.release();wlock=null}}catch(e){}}
 function natSync(){if(!NAT)return;try{const s=S.cfg.settings,[hh,mm]=String(s.reminder||'19:00').split(':').map(Number),n=new Date(),at=new Date(n.getFullYear(),n.getMonth(),n.getDate(),hh||0,mm||0,0,0);if(at.getTime()<=n.getTime())at.setDate(at.getDate()+1);
  let last=Object.values(S.entries).map(e=>e.date).sort().pop()||'';if(S.active&&S.active.date>last)last=S.active.date;
  const k=at.getTime()+'|'+(s.remOn?1:0)+'|'+last;if(k===natKey)return;natKey=k;NAT.trained(last);NAT.remind(String(at.getTime()),s.remOn?'1':'0')}catch(e){}}
@@ -334,7 +338,7 @@ function renderHero(){
   <div class="sm" style="opacity:.85">${prev||wk?(diff>=0?'+':'−')+fmtMin(Math.abs(diff))+' em relação à semana passada':'Nenhum treino ainda'}</div>
   ${goal?`<div class="goalbar"><i style="width:${Math.min(100,wk/goal*100)}%"></i></div><div class="sm" style="opacity:.85;margin-top:4px">${wk>=goal?'Meta semanal batida':'Faltam '+fmtMin(goal-wk)+' para a meta de '+fmtMin(goal)}</div>`:''}
   <div class="pair"><div><div class="lbl">Hoje</div><div class="num">${fmtMin(minIn(t,t))}</div></div><div><div class="lbl">${MESL[d.getMonth()]}</div><div class="num">${fmtMin(minIn(ms,me))}</div></div></div>
- </div><div class="wk" role="img" aria-label="Minutos por dia nesta semana">${days.map((x,i)=>`<div class="c"><span class="v">${x.m?Math.round(x.m):''}</span><div class="b ${x.d===t?'today':x.m?'on':''}" style="height:${x.m/mx*100}%"></div><small>${DOW[i][0]}</small></div>`).join('')}</div></div>`;
+ </div><div class="wk" role="img" aria-label="Tempo treinado por dia nesta semana">${days.map((x,i)=>`<div class="c"><span class="v">${x.m?hmin(x.m):''}</span><div class="b ${x.d===t?'today':x.m?'on':''}" style="height:${x.m/mx*100}%"></div><small>${DOW[i][0]}</small></div>`).join('')}</div></div>`;
 }
 
 /* ---------- saudação e mensagem do dia ---------- */
@@ -624,7 +628,7 @@ function statsCard(){const k=ui.hf,now=today(),per={'4s':['4 semanas',addD(now,-
   for(let i=nM-1;i>=0;i--){const a=new Date(d.getFullYear(),d.getMonth()-i,1),b=new Date(a.getFullYear(),a.getMonth()+1,0);buckets.push({l:MES[a.getMonth()]+(a.getMonth()===0||i===nM-1?' '+String(a.getFullYear()).slice(2):''),a:ymd(a),b:ymd(b)})}}
  buckets.forEach(x=>{const be=es.filter(e=>e.date>=x.a&&e.date<=x.b);x.v=metric==='km'?be.reduce((s,e)=>s+(distKm(e)||0),0)*(k==='natacao'?1000:1):be.reduce((s,e)=>s+(num(e.durationMin)||0),0)/60});
  const mx=Math.max(...buckets.map(x=>x.v),metric==='h'?1:0.1),every=buckets.length>14?3:buckets.length>8?2:1;
- const vtx=v=>v?(metric==='km'?(k==='natacao'?fmt(v,0):fmt(v,v<10?1:0)):fmt(v,1)):'';
+ const vtx=v=>v?(metric==='km'?(k==='natacao'?fmt(v,0):fmt(v,v<10?1:0)):hmin(v*60)):'';
  return `<div class="card"><div class="row"><h3 class="sp">${k==='all'?'Todas as atividades':SP[k]?.n||esc(k)}</h3><select id="hp" aria-label="Período" style="width:auto;min-height:40px">${Object.entries(per).map(([v,[l]])=>`<option value="${v}" ${ui.hp===v?'selected':''}>${l}</option>`).join('')}</select></div>
  <div class="tiles" style="margin-top:12px">${tiles.map(([l,v])=>`<div class="tile"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
  <div class="row" style="margin-top:14px"><span class="mut sm sp">${metric==='km'?(k==='natacao'?'Metros':'Quilômetros'):'Horas'} por ${ui.hp==='4s'||ui.hp==='3m'?'semana (dom a sáb)':'mês'}</span>${hasD?`<div class="seg"><button class="${metric==='h'?'on':''}" data-a="hm" data-k="h">Horas</button><button class="${metric==='km'?'on':''}" data-a="hm" data-k="km">${k==='natacao'?'Metros':'Km'}</button></div>`:''}</div>
@@ -690,7 +694,7 @@ function renderAjustes(){const s=S.cfg.settings;const np=('Notification' in wind
  return `<h2 style="margin-bottom:12px">Ajustes</h2>
  <div class="card"><h3>Seu nome</h3><div class="row" style="margin-top:10px"><input id="nm2" class="sp" value="${esc(S.cfg.profile.name||'')}" placeholder="Como quer ser chamado" style="flex:1 1 180px"><button class="g" data-a="nmsave2">Salvar</button></div></div>
  <div class="card"><h3>Cores do app</h3><div class="themes">${Object.entries(TH).map(([k,t])=>`<button class="${(s.theme||'reisfit')===k?'on':''}" data-a="theme" data-k="${k}"><span class="sw"><i style="background:${t.sw[0]}"></i><i style="background:${t.sw[1]}"></i></span>${t.n}</button>`).join('')}</div><p class="mut sm" style="margin:8px 0 0">O Reisfit automático acompanha o modo claro ou escuro do celular.</p></div>
- <div class="card"><h3>Treino</h3><div class="grid2" style="margin-top:10px"><label class="f">Descanso padrão (s)<input data-s="rest" inputmode="numeric" value="${esc(s.rest)}"></label><label class="f">Meta semanal (min)<input data-s="weekGoal" inputmode="numeric" value="${esc(s.weekGoal)}"></label><label class="f">Objetivo<select data-s="goal">${Object.entries(GOALS).map(([k,v])=>`<option value="${k}" ${s.goal===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f">Trocar ficha a cada (semanas)<input data-s="cycleWeeks" inputmode="numeric" value="${esc(s.cycleWeeks)}"></label></div></div>
+ <div class="card"><h3>Treino</h3><div class="grid2" style="margin-top:10px"><label class="f">Descanso padrão (s)<input data-s="rest" inputmode="numeric" value="${esc(s.rest)}"></label><label class="f">Meta semanal (min)<input data-s="weekGoal" inputmode="numeric" value="${esc(s.weekGoal)}"></label><label class="f">Objetivo<select data-s="goal">${Object.entries(GOALS).map(([k,v])=>`<option value="${k}" ${s.goal===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f">Trocar ficha a cada (semanas)<input data-s="cycleWeeks" inputmode="numeric" value="${esc(s.cycleWeeks)}"></label><label class="f">Tela acesa durante o treino<select data-s="keepOn"><option value="1" ${s.keepOn!==false?'selected':''}>Sim, não deixar bloquear</option><option value="" ${s.keepOn===false?'selected':''}>Não</option></select></label></div></div>
  <div class="card"><h3>Avisos</h3><div class="grid2" style="margin-top:10px"><label class="f">Lembrete se não treinou<input type="time" data-s="reminder" value="${esc(s.reminder)}"></label><label class="f">Lembrete ligado<select data-s="remOn"><option value="1" ${s.remOn?'selected':''}>Sim</option><option value="" ${!s.remOn?'selected':''}>Não</option></select></label><label class="f">Som no fim do descanso<select data-s="sound"><option value="1" ${s.sound?'selected':''}>Sim</option><option value="" ${!s.sound?'selected':''}>Não</option></select></label><label class="f">Vibrar no fim do descanso<select data-s="vib"><option value="1" ${s.vib?'selected':''}>Sim</option><option value="" ${!s.vib?'selected':''}>Não</option></select></label></div>
  ${NAT?`<div class="row" style="margin-top:10px"><button class="g" data-a="test">Testar notificação</button></div><p class="mut sm" style="margin:8px 0 0">O celular avisa no fim de cada descanso e às ${esc(s.reminder)} se você não tiver registrado treino no dia, mesmo com o app fechado. Se não chegar nada, libere as notificações do Meu Treino nas configurações do Android.</p>`:`<div class="row" style="margin-top:10px"><button class="g" data-a="perm">Permitir notificações</button><button class="g" data-a="test">Testar alerta</button><span class="mut sm">Notificações: ${esc(np==='granted'?'permitidas':np==='denied'?'bloqueadas':np==='default'?'não pedidas':np)}</span></div>
  <p class="mut sm" style="margin:8px 0 0">Com o app aberto, o fim do descanso toca, vibra e mostra o aviso na tela. O lembrete das ${esc(s.reminder)} aparece aqui ao abrir o app.</p>`}</div>
@@ -734,7 +738,7 @@ function confirmBox(msg,ok,label='Excluir'){confirmBox.cb=ok;modal(`<h3>${esc(ms
 function render(sync){applyTheme();renderTabs();renderHero();const V=$('#view');
  const ae=document.activeElement,keep=sync&&ae&&ae.closest&&ae.closest('#view')&&ae.matches('input,textarea,select')&&!ae.matches('[type=file]');if(keep)return; // sincronização não atrapalha quem está digitando
  V.innerHTML=({inicio:renderInicio,treino:renderTreino,ficha:renderFicha,ativ:renderAtiv,pace:renderPace,hist:renderHist,corpo:renderCorpo,ajustes:renderAjustes}[tab]||renderInicio)();
- natSync();if(tab==='ativ')derivUpd();if(tab==='pace')calcUpd();if(wro){wro.disconnect();wro=null}if(tab==='corpo'){const s=$('#wsvg'),b=$('#bsvg');if(s){wro=new ResizeObserver(()=>{drawW();drawB()});wro.observe(s)}}paintRest();tick()}
+ natSync();keepAwake();if(tab==='ativ')derivUpd();if(tab==='pace')calcUpd();if(wro){wro.disconnect();wro=null}if(tab==='corpo'){const s=$('#wsvg'),b=$('#bsvg');if(s){wro=new ResizeObserver(()=>{drawW();drawB()});wro.observe(s)}}paintRest();tick()}
 function tick(){const a=S.active,c=$('#clock');if(a&&c){const s=Math.floor((Date.now()-a.start)/1000);c.textContent=(s>=3600?Math.floor(s/3600)+':':'')+pad(Math.floor(s%3600/60))+':'+pad(s%60)}if(a&&a.restEnd)paintRest()}
 
 /* ---------- eventos ---------- */
@@ -799,14 +803,14 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='hp'){ui.hp=t.value;render();return}
  if(t.id==='palvo'){S.cfg.profile.paceAlvo=t.value.trim();saveCfg();toast('Pace alvo salvo');return}
- if(t.dataset.s){natKey='';const k=t.dataset.s,s=S.cfg.settings;s[k]=['rest','weekGoal','cycleWeeks'].includes(k)?(parseInt(t.value)||DEF.settings[k]):['remOn','sound','vib'].includes(k)?!!t.value:t.value;saveCfg();renderHero();natSync();toast('Ajuste salvo')}
+ if(t.dataset.s){natKey='';const k=t.dataset.s,s=S.cfg.settings;s[k]=['rest','weekGoal','cycleWeeks'].includes(k)?(parseInt(t.value)||DEF.settings[k]):['remOn','sound','vib','keepOn'].includes(k)?!!t.value:t.value;saveCfg();renderHero();natSync();awake=null;keepAwake();toast('Ajuste salvo')}
  if(t.dataset.gi!=null){ui.gimp.rows[+t.dataset.gi].sel=t.checked}
  if(t.id==='gfile'&&t.files[0]){try{const rows=garminRead(await t.files[0].text());const have=new Set(Object.values(S.entries).map(dupKey));ui.gimp={rows:rows.map(r=>({...r,sel:!r.strength&&!have.has(dupKey(r))}))}}catch(err){ui.gimp={err:err.message||'Não consegui ler o arquivo.'}}document.activeElement.blur();render()}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='af'){saveAtiv(f);return}
  if(f.id==='wf'){const kg=num(f.kg.value);if(!(kg>20&&kg<400)){toast('Peso inválido');return}saveW({id:uid(),date:f.date.value||today(),kg:fmt(kg,2).replace(',','.'),bf:f.bf.value.trim(),cin:f.cin.value.trim()});toast('Peso registrado');f.kg.blur();render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();remCheck()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();remCheck();awake=null;keepAwake()}});
 setInterval(tick,250);setInterval(remCheck,30000);
 render();remCheck();
 initDb();
