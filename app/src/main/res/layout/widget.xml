@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Reisfit" android:textColor="#35C98A" android:textSize="14sp" android:textStyle="bold|italic" android:maxLines="1" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="Calorias de hoje" android:textColor="#A9D8C4" android:textSize="12sp" />
+    <TextView android:id="@+id/w_kcal" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="0 / 0 kcal" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:maxLines="1" />
+    <ProgressBar android:id="@+id/w_bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
+        android:layout_height="8dp" android:layout_marginTop="4dp" android:max="100" android:progress="0"
+        android:progressTint="#35C98A" android:progressBackgroundTint="#3A5F5C" />
+    <TextView android:id="@+id/w_train" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#CFE9DE" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_rec" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#CFE9DE" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

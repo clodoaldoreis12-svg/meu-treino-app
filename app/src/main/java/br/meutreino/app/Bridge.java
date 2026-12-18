@@ -13,6 +13,7 @@ import android.view.WindowManager;
 import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,34 @@ public class Bridge {
     private final Activity act;
 
     Bridge(Activity a) { act = a; ctx = a.getApplicationContext(); }
+
+    /** Salva um arquivo (conteúdo em base64) na pasta Downloads. Retorna "ok" ou a mensagem de erro. */
+    @JavascriptInterface
+    public String saveFile(String name, String mime, String b64) {
+        try {
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+            ContentResolver r = ctx.getContentResolver();
+            Uri uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return "Não foi possível criar o arquivo";
+            try (OutputStream os = r.openOutputStream(uri)) {
+                if (os == null) return "Não foi possível gravar o arquivo";
+                os.write(bytes);
+            }
+            return "ok";
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
+        }
+    }
+
+    /** Recebe o resumo do dia (JSON) e atualiza o widget da tela inicial. */
+    @JavascriptInterface
+    public void widget(String json) {
+        prefs().edit().putString("widget", json == null ? "{}" : json).apply();
+        try { Widget.updateAll(ctx); } catch (Exception ignored) { }
+    }
 
     /** Mantém a tela acesa (on = "1") enquanto há um treino em andamento. */
     @JavascriptInterface
