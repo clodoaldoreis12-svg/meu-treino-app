@@ -1,6 +1,8 @@
 package br.meutreino.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.provider.MediaStore;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -17,6 +19,7 @@ public class MainActivity extends Activity {
     private static final int FILE_REQ = 2;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraUri;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -46,12 +49,35 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
+                boolean image = false;
+                String[] types = params.getAcceptTypes();
+                if (types != null) for (String t : types) if (t != null && t.startsWith("image")) image = true;
+                Intent get = new Intent(Intent.ACTION_GET_CONTENT);
+                get.addCategory(Intent.CATEGORY_OPENABLE);
+                get.setType(image ? "image/*" : "*/*");
+                Intent chooser = Intent.createChooser(get, image ? "Foto da refeição" : "Escolher arquivo");
+                cameraUri = null;
+                if (image) {
+                    try {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Images.Media.DISPLAY_NAME, "reisfit_" + System.currentTimeMillis() + ".jpg");
+                        v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Reisfit");
+                        cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        if (cameraUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                        }
+                    } catch (Exception e) {
+                        cameraUri = null;
+                    }
+                }
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Escolher arquivo"), FILE_REQ);
+                    startActivityForResult(chooser, FILE_REQ);
                 } catch (Exception e) {
+                    dropCamera();
                     fileCallback = null;
                     return false;
                 }
@@ -74,8 +100,24 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == FILE_REQ && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            Uri[] picked = WebChromeClient.FileChooserParams.parseResult(res, data);
+            boolean fromGallery = picked != null && picked.length > 0;
+            if (!fromGallery && res == RESULT_OK && cameraUri != null) {
+                picked = new Uri[]{cameraUri};
+                cameraUri = null;
+            } else {
+                dropCamera();
+            }
+            fileCallback.onReceiveValue(picked);
             fileCallback = null;
+        }
+    }
+
+    /** Remove a entrada vazia criada para a câmera quando a foto não foi tirada. */
+    private void dropCamera() {
+        if (cameraUri != null) {
+            try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { }
+            cameraUri = null;
         }
     }
 
